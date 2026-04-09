@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}FitForge — Exercise Library{% endblock %}
+
+{% block content %}
+<div class="page-library">
+
+  <header class="library-header">
+    <h1 class="page-title">EXERCISE<br><span class="accent">LIBRARY.</span></h1>
+    <p class="page-sub">{{ exercises|length }} movements. No equipment needed for most.</p>
+  </header>
+
+  <div class="filter-bar">
+    <a href="{% url 'exercise_library' %}" class="filter-pill {% if not current_filter %}active{% endif %}">All</a>
+    {% for value, label in muscle_choices %}
+    <a href="?muscle={{ value }}" class="filter-pill {% if current_filter == value %}active{% endif %}">{{ label }}</a>
+    {% endfor %}
+  </div>
+
+  <div class="library-grid">
+    {% for ex in exercises %}
+    <div class="ex-card">
+      <div class="ex-card-icon">
+        {% if ex.primary_muscle == "core" %}🔥
+        {% elif ex.primary_muscle == "shoulders" %}💪
+        {% elif ex.primary_muscle == "chest" %}🏋️
+        {% elif ex.primary_muscle == "back" %}🦾
+        {% elif ex.primary_muscle == "legs" %}🦵
+        {% elif ex.primary_muscle == "arms" %}💪
+        {% elif ex.primary_muscle == "full_body" %}⚡
+        {% else %}🧘{% endif %}
+      </div>
+      <div class="ex-card-body">
+        <h3 class="ex-card-name">{{ ex.name }}</h3>
+        <p class="ex-card-desc">{{ ex.description }}</p>
+        <div class="ex-card-tags">
+          <span class="tag">{{ ex.get_primary_muscle_display }}</span>
+          <span class="tag tag--muted">{{ ex.duration_default }}s</span>
+          <span class="tag tag--muted">{{ ex.equipment }}</span>
+        </div>
+        <ol class="ex-card-steps">
+          {% for step in ex.instructions %}
+          <li>{{ step }}</li>
+          {% endfor %}
+        </ol>
+      </div>
+    </div>
+    {% empty %}
+    <p class="empty-state">No exercises found. Run <code>python manage.py seed_exercises</code> first.</p>
+    {% endfor %}
+  </div>
+
+</div>
+{% endblock %}

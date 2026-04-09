@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}FitForge — Your Plan{% endblock %}
+
+{% block content %}
+<div class="page-plan">
+
+  <header class="plan-header">
+    <a href="{% url 'home' %}" class="back-link">← Back</a>
+    <div class="plan-meta-bar">
+      <span class="plan-badge">{{ plan.duration_minutes }} MIN</span>
+      <span class="plan-badge">{{ plan.days_per_week }}× / WEEK</span>
+      {% for t in plan.target_areas %}
+      <span class="plan-badge plan-badge--accent">{{ t|upper }}</span>
+      {% endfor %}
+    </div>
+    <h1 class="plan-title">YOUR WEEK<span class="accent">.</span></h1>
+  </header>
+
+  <div class="sessions-grid">
+    {% for session in plan.sessions %}
+    {% with s_index=forloop.counter0 %}
+
+    {% comment %}Check if completed{% endcomment %}
+    {% for ws in plan.workout_sessions.all %}
+      {% if ws.session_index == s_index %}
+        {% if ws.completed_at %}
+          {% comment %}mark as done{% endcomment %}
+        {% endif %}
+      {% endif %}
+    {% endfor %}
+
+    <div class="session-card">
+      <div class="session-header">
+        <span class="session-day">{{ session.day }}</span>
+        <span class="session-focus">{{ session.focus }}</span>
+      </div>
+
+      <ul class="session-exercises">
+        {% for ex in session.exercises %}
+        <li class="session-ex-item">
+          <span class="ex-name">{{ ex.name }}</span>
+          <span class="ex-duration">{{ ex.duration }}s</span>
+        </li>
+        {% endfor %}
+      </ul>
+
+      <div class="session-footer">
+        <span class="session-count">{{ session.exercises|length }} exercises</span>
+        <a href="{% url 'workout_session' plan.id s_index %}" class="btn-start-session">
+          START →
+        </a>
+      </div>
+    </div>
+
+    {% endwith %}
+    {% endfor %}
+  </div>
+
+  <div class="plan-actions">
+    <a href="{% url 'home' %}" class="btn-secondary">← New Plan</a>
+  </div>
+
+</div>
+{% endblock %}

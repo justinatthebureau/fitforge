@@ -1,0 +1,15 @@
+[project]
+name = "fitforge"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "django>=5.0",
+    "psycopg[binary]>=3.1",
+    "whitenoise>=6.6",
+    "anthropic>=0.25",
+]
+
+[tool.uv]
+dev-dependencies = [
+    "django-debug-toolbar>=4.3",
+]

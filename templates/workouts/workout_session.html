@@ -1,0 +1,270 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}FitForge — {{ session.day }}: {{ session.focus }}{% endblock %}
+
+{% block extra_head %}
+<style>
+  body { overflow: hidden; }
+  .main-content { padding: 0; height: 100vh; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="workout-ui" id="workoutUI">
+
+  <!-- ── PRE-WORKOUT OVERVIEW ──────────────────────────────────────── -->
+  <div class="screen screen--overview" id="screenOverview">
+    <div class="overview-header">
+      <a href="{% url 'plan_detail' plan.id %}" class="back-link">← Back</a>
+      <div class="overview-meta">
+        <span class="badge">{{ session.day }}</span>
+        <span class="badge badge--accent">{{ session.focus }}</span>
+      </div>
+    </div>
+
+    <h2 class="overview-title">{{ session.focus }}</h2>
+    <p class="overview-count">{{ exercises|length }} exercises</p>
+
+    <ol class="overview-list">
+      {% for ex in exercises %}
+      <li class="overview-item">
+        <span class="ov-num">{{ forloop.counter }}</span>
+        <span class="ov-name">{{ ex.name }}</span>
+        <span class="ov-dur">{{ ex.duration }}s</span>
+      </li>
+      {% endfor %}
+    </ol>
+
+    <button class="btn-begin" id="btnBegin" onclick="startWorkout()">
+      BEGIN WORKOUT →
+    </button>
+  </div>
+
+  <!-- ── ACTIVE WORKOUT ────────────────────────────────────────────── -->
+  <div class="screen screen--active hidden" id="screenActive">
+
+    <!-- Progress bar -->
+    <div class="progress-bar">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+
+    <!-- Top bar -->
+    <div class="active-topbar">
+      <button class="btn-icon" onclick="togglePause()" id="btnPause">⏸</button>
+      <span class="active-counter" id="exCounter">1 / 1</span>
+      <button class="btn-icon" onclick="skipExercise()">⏭</button>
+    </div>
+
+    <!-- Phase label (EXERCISE / REST / GET READY) -->
+    <div class="phase-label" id="phaseLabel">GET READY</div>
+
+    <!-- Exercise name -->
+    <h2 class="active-ex-name" id="exName">—</h2>
+
+    <!-- Muscle tag -->
+    <div class="muscle-tag" id="musclTag"></div>
+
+    <!-- Illustration placeholder / description -->
+    <div class="exercise-card">
+      <div class="exercise-illustration" id="exIllustration">
+        <div class="illustration-icon" id="illustrationIcon">💪</div>
+      </div>
+      <p class="exercise-desc" id="exDesc"></p>
+    </div>
+
+    <!-- Instructions -->
+    <ol class="instructions-list" id="instructionsList"></ol>
+
+    <!-- Timer ring -->
+    <div class="timer-wrap">
+      <svg class="timer-svg" viewBox="0 0 120 120">
+        <circle class="timer-track" cx="60" cy="60" r="54"/>
+        <circle class="timer-ring" id="timerRing" cx="60" cy="60" r="54"
+          stroke-dasharray="339.3" stroke-dashoffset="0"/>
+      </svg>
+      <div class="timer-display" id="timerDisplay">00</div>
+    </div>
+
+    <!-- Up next -->
+    <div class="up-next" id="upNext"></div>
+
+  </div>
+
+  <!-- ── DONE SCREEN ────────────────────────────────────────────────── -->
+  <div class="screen screen--done hidden" id="screenDone">
+    <div class="done-content">
+      <div class="done-icon">🏆</div>
+      <h2 class="done-title">SESSION<br><span class="accent">COMPLETE.</span></h2>
+      <p class="done-sub">{{ session.focus }} — {{ exercises|length }} exercises done.</p>
+      <form method="POST" action="{% url 'complete_session' plan.id session_index %}">
+        {% csrf_token %}
+        <button type="submit" class="btn-begin">SAVE & BACK TO PLAN →</button>
+      </form>
+      <a href="{% url 'plan_detail' plan.id %}" class="btn-secondary" style="margin-top:1rem;">Back without saving</a>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const EXERCISES = {{ exercises_json|safe }};
+
+// ── State ──────────────────────────────────────────────────────────────────
+let exIndex = 0;      // current exercise index
+let phase = 'idle';   // 'getready' | 'exercise' | 'rest'
+let timeLeft = 0;
+let totalTime = 0;
+let timer = null;
+let paused = false;
+
+const GETREADY_SECS = 5;
+const CIRCUMFERENCE = 339.3;
+
+const MUSCLE_ICONS = {
+  'Core / Obliques': '🔥', 'Shoulders': '💪', 'Chest': '🏋️',
+  'Back': '🦾', 'Legs / Glutes': '🦵', 'Arms': '💪',
+  'Full Body': '⚡', 'Pelvic Floor': '🧘',
+};
+
+// ── DOM refs ───────────────────────────────────────────────────────────────
+const screenOverview = document.getElementById('screenOverview');
+const screenActive   = document.getElementById('screenActive');
+const screenDone     = document.getElementById('screenDone');
+const progressFill   = document.getElementById('progressFill');
+const exCounter      = document.getElementById('exCounter');
+const phaseLabel     = document.getElementById('phaseLabel');
+const exName         = document.getElementById('exName');
+const musclTag       = document.getElementById('musclTag');
+const exDesc         = document.getElementById('exDesc');
+const instructionsList = document.getElementById('instructionsList');
+const illustrationIcon = document.getElementById('illustrationIcon');
+const timerDisplay   = document.getElementById('timerDisplay');
+const timerRing      = document.getElementById('timerRing');
+const upNext         = document.getElementById('upNext');
+const btnPause       = document.getElementById('btnPause');
+
+// ── Entry point ────────────────────────────────────────────────────────────
+function startWorkout() {
+  screenOverview.classList.add('hidden');
+  screenActive.classList.remove('hidden');
+  exIndex = 0;
+  beginGetReady();
+}
+
+function beginGetReady() {
+  const ex = EXERCISES[exIndex];
+  phase = 'getready';
+  phaseLabel.textContent = 'GET READY';
+  phaseLabel.className = 'phase-label phase--getready';
+  renderExercise(ex);
+  updateProgress();
+  startTimer(GETREADY_SECS, () => beginExercise());
+}
+
+function beginExercise() {
+  const ex = EXERCISES[exIndex];
+  phase = 'exercise';
+  phaseLabel.textContent = 'EXERCISE';
+  phaseLabel.className = 'phase-label phase--exercise';
+  updateProgress();
+  startTimer(ex.duration, () => beginRest());
+}
+
+function beginRest() {
+  const ex = EXERCISES[exIndex];
+  phase = 'rest';
+  phaseLabel.textContent = 'REST';
+  phaseLabel.className = 'phase-label phase--rest';
+  renderUpNext();
+  startTimer(ex.rest, () => {
+    exIndex++;
+    if (exIndex >= EXERCISES.length) {
+      finishWorkout();
+    } else {
+      beginGetReady();
+    }
+  });
+}
+
+function finishWorkout() {
+  clearInterval(timer);
+  screenActive.classList.add('hidden');
+  screenDone.classList.remove('hidden');
+}
+
+// ── Timer ──────────────────────────────────────────────────────────────────
+function startTimer(seconds, onDone) {
+  clearInterval(timer);
+  timeLeft = seconds;
+  totalTime = seconds;
+  renderTimer();
+  timer = setInterval(() => {
+    if (paused) return;
+    timeLeft--;
+    renderTimer();
+    if (timeLeft <= 0) {
+      clearInterval(timer);
+      onDone();
+    }
+  }, 1000);
+}
+
+function renderTimer() {
+  timerDisplay.textContent = String(timeLeft).padStart(2, '0');
+  const ratio = totalTime > 0 ? timeLeft / totalTime : 0;
+  timerRing.style.strokeDashoffset = CIRCUMFERENCE * (1 - ratio);
+  // Color the ring by phase
+  timerRing.style.stroke = phase === 'exercise' ? 'var(--accent)' :
+                            phase === 'rest'     ? 'var(--muted)'  : 'var(--dim)';
+}
+
+// ── Controls ───────────────────────────────────────────────────────────────
+function togglePause() {
+  paused = !paused;
+  btnPause.textContent = paused ? '▶' : '⏸';
+}
+
+function skipExercise() {
+  clearInterval(timer);
+  if (phase === 'exercise') {
+    beginRest();
+  } else if (phase === 'rest' || phase === 'getready') {
+    exIndex++;
+    if (exIndex >= EXERCISES.length) finishWorkout();
+    else beginGetReady();
+  }
+}
+
+// ── Render helpers ─────────────────────────────────────────────────────────
+function renderExercise(ex) {
+  exName.textContent = ex.name;
+  musclTag.textContent = ex.primary_muscle;
+  exDesc.textContent = ex.description;
+  illustrationIcon.textContent = MUSCLE_ICONS[ex.primary_muscle] || '💪';
+  exCounter.textContent = `${exIndex + 1} / ${EXERCISES.length}`;
+
+  instructionsList.innerHTML = '';
+  (ex.instructions || []).forEach((step, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="step-num">${i + 1}</span><span>${step}</span>`;
+    instructionsList.appendChild(li);
+  });
+
+  renderUpNext();
+}
+
+function renderUpNext() {
+  if (exIndex + 1 < EXERCISES.length) {
+    upNext.textContent = `UP NEXT: ${EXERCISES[exIndex + 1].name}`;
+  } else {
+    upNext.textContent = 'LAST EXERCISE — FINISH STRONG!';
+  }
+}
+
+function updateProgress() {
+  const pct = (exIndex / EXERCISES.length) * 100;
+  progressFill.style.width = pct + '%';
+}
+</script>
+{% endblock %}

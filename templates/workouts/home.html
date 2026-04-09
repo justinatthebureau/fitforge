@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}FitForge — Build Your Plan{% endblock %}
+
+{% block content %}
+<div class="page-home">
+
+  <header class="hero">
+    <div class="hero-eyebrow">YOUR BODY. YOUR RULES.</div>
+    <h1 class="hero-title">BUILD YOUR<br><span class="accent">WEEK.</span></h1>
+    <p class="hero-sub">Set your time. Pick your targets. Get a smart full-body plan.</p>
+  </header>
+
+  <section class="plan-builder">
+    <form method="POST" action="{% url 'create_plan' %}" class="builder-form">
+      {% csrf_token %}
+
+      <div class="form-grid">
+
+        <div class="form-card">
+          <label class="form-label">SESSION LENGTH</label>
+          <div class="duration-options">
+            {% for mins in duration_options %}
+            <label class="pill-option">
+              <input type="radio" name="duration_minutes" value="{{ mins }}" {% if forloop.counter == 3 %}checked{% endif %}>
+              <span>{{ mins }}<small>min</small></span>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="form-card">
+          <label class="form-label">DAYS PER WEEK</label>
+          <div class="duration-options">
+            {% for d in days_options %}
+            <label class="pill-option">
+              <input type="radio" name="days_per_week" value="{{ d }}" {% if d == "4" %}checked{% endif %}>
+              <span>{{ d }}<small>days</small></span>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="form-card form-card--wide">
+          <label class="form-label">TARGET AREAS <span class="form-hint">(pick your priorities)</span></label>
+          <div class="muscle-grid">
+            {% for value, label in muscle_choices %}
+            <label class="muscle-option">
+              <input type="checkbox" name="target_areas" value="{{ value }}"
+                {% if value == "core" or value == "shoulders" %}checked{% endif %}>
+              <span class="muscle-icon">
+                {% if value == "core" %}🔥
+                {% elif value == "shoulders" %}💪
+                {% elif value == "chest" %}🏋️
+                {% elif value == "back" %}🦾
+                {% elif value == "legs" %}🦵
+                {% elif value == "arms" %}💪
+                {% elif value == "full_body" %}⚡
+                {% else %}🧘
+                {% endif %}
+              </span>
+              <span class="muscle-label">{{ label }}</span>
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+
+      </div>
+
+      <button type="submit" class="btn-generate">
+        <span class="btn-text">GENERATE MY PLAN</span>
+        <span class="btn-arrow">→</span>
+      </button>
+    </form>
+  </section>
+
+  {% if recent_plans %}
+  <section class="recent-plans">
+    <h2 class="section-title">RECENT PLANS</h2>
+    <div class="plans-list">
+      {% for plan in recent_plans %}
+      <a href="{% url 'plan_detail' plan.id %}" class="plan-card">
+        <div class="plan-card-meta">
+          <span class="plan-duration">{{ plan.duration_minutes }}min</span>
+          <span class="plan-days">{{ plan.days_per_week }}×/week</span>
+        </div>
+        <div class="plan-targets">
+          {% for t in plan.target_areas %}
+          <span class="tag">{{ t }}</span>
+          {% endfor %}
+        </div>
+        <div class="plan-date">{{ plan.created_at|date:"M d, Y" }}</div>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+</div>
+{% endblock %}
