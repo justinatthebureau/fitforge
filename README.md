@@ -56,6 +56,13 @@ fitforge/
 └── static/css/app.css  Dark industrial theme
 ```
 
+# Running with docker
+```
+docker exec -it <container id> bash
+python manage.py migrate
+python manage.py seed_exercises
+```
+
 ## Development (without Docker)
 
 ```bash
