@@ -149,6 +149,20 @@ def _rule_based_plan(duration_minutes: int, target_areas: list[str], days_per_we
 
         exercise_list = []
         for ex in warm_up + main + cool_down:
+            if ex.id in used_exercises:
+                continue
+            # always add left/right variants together
+            if 'left' in ex.name.lower() or 'right' in ex.name.lower():
+                pair_name = ex.name.lower().replace('left', '').replace('right', '').strip()
+                pair_ex = next((e for e in exercises_by_muscle.get(ex.primary_muscle, []) if e.name.lower().replace('left', '').replace('right', '').strip() == pair_name and e.id != ex.id), None)
+                if pair_ex and pair_ex.id not in used_exercises:
+                    exercise_list.append({
+                        "exercise_id": pair_ex.id,
+                        "name": pair_ex.name,
+                        "duration": pair_ex.duration_default,
+                        "rest": 15,
+                    })
+                    used_exercises.add(pair_ex.id)
             exercise_list.append({
                 "exercise_id": ex.id,
                 "name": ex.name,
