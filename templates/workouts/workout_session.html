@@ -172,12 +172,13 @@ function beginExercise() {
 }
 
 function beginRest() {
-  const ex = EXERCISES[exIndex];
+  const current_ex = EXERCISES[exIndex];
+  const next_ex = EXERCISES[exIndex + 1];
   phase = 'rest';
-  phaseLabel.textContent = 'REST';
+  phaseLabel.textContent = 'REST -> NEXT: ' + (next_ex ? next_ex.name : 'FINISH');
   phaseLabel.className = 'phase-label phase--rest';
-  renderUpNext();
-  startTimer(ex.rest, () => {
+  renderExercise(next_ex);
+  startTimer(current_ex.rest, () => {
     exIndex++;
     if (exIndex >= EXERCISES.length) {
       finishWorkout();
@@ -194,7 +195,19 @@ function finishWorkout() {
 }
 
 // ── Timer ──────────────────────────────────────────────────────────────────
+const audioCtx = new AudioContext();
+function beep() {
+    const oscillator = audioCtx.createOscillator();
+    oscillator.type = "sine"; // Type of sound wave
+    oscillator.frequency.setValueAtTime(440, audioCtx.currentTime); // A4 note
+    oscillator.connect(audioCtx.destination);
+    oscillator.start();
+    oscillator.stop(audioCtx.currentTime + 0.1); // Stop after 0.1 seconds
+}
+
+
 function startTimer(seconds, onDone) {
+  let countdonwn_secs = 5;
   clearInterval(timer);
   timeLeft = seconds;
   totalTime = seconds;
@@ -203,7 +216,11 @@ function startTimer(seconds, onDone) {
     if (paused) return;
     timeLeft--;
     renderTimer();
+    if (timeLeft <= countdonwn_secs && timeLeft > 0) {
+      beep();
+    }
     if (timeLeft <= 0) {
+      beep();
       clearInterval(timer);
       onDone();
     }
